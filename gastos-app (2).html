@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#090A14" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Gastos en pareja</title>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap');
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #090A14; overscroll-behavior-y: none; }
+
+  .gapp {
+    font-family: 'Inter', sans-serif;
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    position: relative;
+    color: #EAF0FF;
+    padding: max(20px, env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden;
+  }
+
+  .gapp-bg {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: radial-gradient(ellipse 120% 80% at 10% 0%, #241B4E 0%, transparent 55%),
+                radial-gradient(ellipse 100% 70% at 90% 15%, #0E3B4E 0%, transparent 50%),
+                radial-gradient(ellipse 120% 90% at 50% 100%, #142347 0%, transparent 60%),
+                #090A14;
+  }
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    z-index: -1;
+    opacity: 0.55;
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+  .blob1 { width: 260px; height: 260px; background: #7C6FEE; top: -60px; left: -60px; }
+  .blob2 { width: 220px; height: 220px; background: #2DD4BF; top: 120px; right: -70px; animation-delay: -4s; }
+  .blob3 { width: 200px; height: 200px; background: #FF6F91; bottom: 80px; left: -40px; animation-delay: -9s; }
+
+  @keyframes drift {
+    0% { transform: translate(0,0) scale(1); }
+    100% { transform: translate(20px,-24px) scale(1.08); }
+  }
+
+  .glass {
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 22px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .glass-strong {
+    background: rgba(255,255,255,0.11);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .display { font-family: 'Space Grotesk', sans-serif; }
+
+  .gapp h1, .gapp h2, .gapp h3 { font-family: 'Space Grotesk', sans-serif; margin: 0; font-weight: 600; }
+  .gapp p { margin: 0; }
+  .gapp button { font-family: 'Inter', sans-serif; cursor: pointer; border: none; }
+  .gapp input, .gapp select, .gapp textarea {
+    font-family: 'Inter', sans-serif;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    color: #EAF0FF;
+    padding: 11px 13px;
+    font-size: 15px;
+    outline: none;
+    width: 100%;
+  }
+  .gapp input::placeholder, .gapp textarea::placeholder { color: rgba(234,240,255,0.4); }
+  .gapp input:focus, .gapp select:focus, .gapp textarea:focus { border-color: rgba(124,111,238,0.7); background: rgba(255,255,255,0.11); }
+
+  .muted { color: rgba(234,240,255,0.55); }
+  .faint { color: rgba(234,240,255,0.35); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    white-space: nowrap; transition: all .15s ease;
+  }
+  .pill.active { background: rgba(124,111,238,0.35); border-color: rgba(124,111,238,0.6); }
+
+  .fab {
+    position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    width: 58px; height: 58px; border-radius: 50%;
+    background: linear-gradient(145deg, #FFB454, #FF6F91);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(255,110,145,0.4), inset 0 1px 1px rgba(255,255,255,0.4);
+    font-size: 26px; color: #1a1030; font-weight: 700;
+    z-index: 50; border: none;
+  }
+
+  .modal-wrap {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(5,6,15,0.6); backdrop-filter: blur(6px);
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .modal {
+    width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto;
+    border-radius: 26px 26px 0 0; padding: 22px 18px 28px;
+    background: rgba(20,18,40,0.92); backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.16); border-bottom: none;
+  }
+
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { display: flex; align-items: center; justify-content: space-between; }
+
+  .chip-emoji {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 19px;
+    background: rgba(255,255,255,0.08);
+  }
+
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  .spin { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .fade-in { animation: fadeIn .35s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .primary-btn {
+    background: linear-gradient(135deg, #7C6FEE, #5B4FD1);
+    color: white; font-weight: 600; font-size: 15px;
+    padding: 14px; border-radius: 14px; width: 100%;
+    box-shadow: 0 6px 18px rgba(124,111,238,0.35);
+  }
+  .ghost-btn {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    color: #EAF0FF; font-weight: 500; padding: 12px; border-radius: 12px;
+  }
+
+  .banner {
+    background: rgba(255,180,84,0.15); border: 1px solid rgba(255,180,84,0.35);
+    color: #FFD9A0; font-size: 12px; padding: 10px 14px; border-radius: 12px;
+    margin-bottom: 14px; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="gapp" id="gapp">
+  <div class="gapp-bg"></div>
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+  <div id="root">
+    <div style="display:flex; align-items:center; justify-content:center; height:60vh;" class="muted">Cargando...</div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  var state = {
+    profile: null,
+    expenses: [],
+    categories: [],
+    apiKey: '',
+    view: 'home',
+    filterCat: 'all',
+    smartText: '',
+    smartLoading: false,
+    smartDraft: null,
+    smartError: '',
+    adviceLoading: false,
+    advice: '',
+    editingExpense: null,
+    toast: ''
+  };
+
+  var DEFAULT_CATS = [
+    {id:'c1', name:'Comida', emoji:'🍔'},
+    {id:'c2', name:'Transporte', emoji:'🚗'},
+    {id:'c3', name:'Casa', emoji:'🏠'},
+    {id:'c4', name:'Salud', emoji:'💊'},
+    {id:'c5', name:'Otros', emoji:'📦'}
+  ];
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  function fmtMoney(amount, currency){
+    var n = Number(amount) || 0;
+    if(currency === 'USD'){
+      return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+    return 'Q' + n.toLocaleString('es-GT', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function monthKey(dateStr){ return (dateStr||'').slice(0,7); }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function fmtDate(dateStr){
+    var d = new Date(dateStr + 'T00:00:00');
+    return d.toLocaleDateString('es-GT', {day:'numeric', month:'short'});
+  }
+
+  // ---------- Firebase ----------
+  // PASO IMPORTANTE: reemplaza estos valores con los de tu propio proyecto de Firebase
+  // (Consola de Firebase → Configuración del proyecto → Tus apps → Config)
+  var firebaseConfig = {
+    apiKey: "AIzaSyASyWFkF45nFxjSKoFdv3OIH5wugSJ8PJM",
+    authDomain: "gastos-pareja-c3eb6.firebaseapp.com",
+    projectId: "gastos-pareja-c3eb6",
+    storageBucket: "gastos-pareja-c3eb6.firebasestorage.app",
+    messagingSenderId: "146812071824",
+    appId: "1:146812071824:web:788a91f0d2ff3643100d15"
+  };
+
+  var db = null;
+  var firebaseOk = false;
+  try {
+    if(firebaseConfig.apiKey !== 'REEMPLAZA_AQUI' && window.firebase){
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      firebaseOk = true;
+    }
+  } catch(e){ firebaseOk = false; }
+  state.storageAvailable = firebaseOk;
+
+  function localGet(key){
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+    catch(e){ return null; }
+  }
+  function localSet(key, val){
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){}
+  }
+
+  async function loadAll(){
+    state.profile = localGet('profile');
+
+    if(!firebaseOk){
+      state.categories = DEFAULT_CATS;
+      state.expenses = [];
+      render();
+      return;
+    }
+
+    try {
+      db.collection('shared').doc('categories').onSnapshot(function(doc){
+        var data = doc.exists ? doc.data() : null;
+        if(data && data.list && data.list.length){
+          state.categories = data.list;
+        } else {
+          state.categories = DEFAULT_CATS;
+          db.collection('shared').doc('categories').set({list: DEFAULT_CATS}).catch(function(){});
+        }
+        render();
+      }, function(err){ state.categories = DEFAULT_CATS; render(); });
+
+      db.collection('shared').doc('expenses').onSnapshot(function(doc){
+        var data = doc.exists ? doc.data() : null;
+        state.expenses = (data && data.list) ? data.list : [];
+        render();
+      }, function(err){ state.expenses = []; render(); });
+
+      db.collection('shared').doc('config').onSnapshot(function(doc){
+        var data = doc.exists ? doc.data() : null;
+        state.apiKey = (data && data.geminiKey) ? data.geminiKey : '';
+        render();
+      }, function(err){ state.apiKey = ''; render(); });
+    } catch(e){
+      render();
+    }
+  }
+
+  async function saveExpenses(){
+    if(!firebaseOk){ showToast('Sin conexión a la base de datos compartida.'); return; }
+    try { await db.collection('shared').doc('expenses').set({list: state.expenses}); }
+    catch(e){ showToast('No se pudo guardar. Revisa tu conexión.'); }
+  }
+  async function saveCategories(){
+    if(!firebaseOk){ showToast('Sin conexión a la base de datos compartida.'); return; }
+    try { await db.collection('shared').doc('categories').set({list: state.categories}); }
+    catch(e){ showToast('No se pudo guardar la categoría.'); }
+  }
+  function saveProfile(){
+    localSet('profile', state.profile);
+  }
+  async function saveApiKey(){
+    if(!firebaseOk){ showToast('Sin conexión a la base de datos compartida.'); return; }
+    try { await db.collection('shared').doc('config').set({geminiKey: state.apiKey}, {merge:true}); }
+    catch(e){ showToast('No se pudo guardar la llave.'); }
+  }
+
+  function showToast(msg){
+    state.toast = msg;
+    render();
+    setTimeout(function(){ state.toast=''; render(); }, 2600);
+  }
+
+  // ---------- Gemini ----------
+  async function callGemini(promptText, wantJson){
+    if(!state.apiKey){ throw new Error('NO_KEY'); }
+    var body = {
+      contents: [{ parts: [{ text: promptText }] }]
+    };
+    if(wantJson){
+      body.generationConfig = { response_mime_type: 'application/json' };
+    }
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(state.apiKey);
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok){
+      var errText = await res.text();
+      throw new Error('API_ERROR: ' + errText.slice(0,200));
+    }
+    var data = await res.json();
+    var text = data.candidates && data.candidates[0] && data.candidates[0].content &&
+               data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
+               data.candidates[0].content.parts[0].text;
+    if(!text) throw new Error('EMPTY_RESPONSE');
+    return text;
+  }
+
+  async function parseSmartInput(){
+    if(!state.smartText.trim()) return;
+    if(!state.apiKey){
+      state.view = 'settings';
+      render();
+      showToast('Primero agrega tu llave de Gemini');
+      return;
+    }
+    state.smartLoading = true;
+    state.smartError = '';
+    render();
+    try {
+      var catNames = state.categories.map(function(c){ return c.name; }).join(', ');
+      var prompt = 'Eres un asistente que extrae datos de un gasto a partir de un texto en español informal (de Guatemala). ' +
+        'Categorías existentes: [' + catNames + ']. ' +
+        'Texto del usuario: "' + state.smartText.replace(/"/g,"'") + '". ' +
+        'Responde SOLO un JSON con este formato exacto, sin texto adicional, sin markdown: ' +
+        '{"amount": numero, "currency": "GTQ" o "USD", "category": "una de las categorias existentes o una nueva sugerida si ninguna encaja", "description": "descripcion corta y clara"}. ' +
+        'Si no se especifica moneda, asume GTQ (quetzales). Si no puedes determinar el monto, pon amount en 0.';
+      var raw = await callGemini(prompt, true);
+      var clean = raw.replace(/```json|```/g, '').trim();
+      var parsed = JSON.parse(clean);
+      state.smartDraft = {
+        amount: parsed.amount || '',
+        currency: parsed.currency === 'USD' ? 'USD' : 'GTQ',
+        category: parsed.category || (state.categories[0] ? state.categories[0].name : ''),
+        description: parsed.description || state.smartText
+      };
+      state.smartLoading = false;
+      openExpenseModal(null, state.smartDraft);
+      state.smartText = '';
+      render();
+    } catch(e){
+      state.smartLoading = false;
+      state.smartError = e.message === 'NO_KEY' ? 'Agrega tu llave de Gemini en Ajustes.' : 'No pude interpretar eso. Intenta de nuevo o llénalo a mano.';
+      render();
+    }
+  }
+
+  async function getAdvice(){
+    if(!state.apiKey){
+      state.view = 'settings';
+      render();
+      showToast('Primero agrega tu llave de Gemini');
+      return;
+    }
+    state.adviceLoading = true;
+    state.advice = '';
+    render();
+    try {
+      var mk = monthKey(todayStr());
+      var thisMonth = state.expenses.filter(function(e){ return monthKey(e.date) === mk; });
+      var byCat = {};
+      thisMonth.forEach(function(e){
+        var k = e.category + '|' + e.currency;
+        byCat[k] = (byCat[k]||0) + Number(e.amount);
+      });
+      var summary = Object.keys(byCat).map(function(k){
+        var parts = k.split('|');
+        return parts[0] + ': ' + fmtMoney(byCat[k], parts[1]);
+      }).join(', ');
+      if(!summary) summary = 'sin gastos registrados este mes todavía';
+      var prompt = 'Eres un asesor financiero familiar breve y cálido, hablas español informal de Guatemala. ' +
+        'Estos son los gastos de este mes por categoría de una pareja: ' + summary + '. ' +
+        'Dame 3 consejos cortos, prácticos y específicos (máximo 2 líneas cada uno) para ayudarles a ahorrar o balancear mejor su presupuesto. ' +
+        'No uses markdown ni asteriscos, solo texto plano con saltos de línea entre cada consejo.';
+      var raw = await callGemini(prompt, false);
+      state.advice = raw.trim();
+      state.adviceLoading = false;
+      render();
+    } catch(e){
+      state.adviceLoading = false;
+      state.advice = 'No pude generar consejos ahora mismo. Intenta de nuevo en un momento.';
+      render();
+    }
+  }
+
+  // ---------- Actions ----------
+  function openExpenseModal(existing, draft){
+    state.editingExpense = existing ? Object.assign({}, existing) : {
+      id: uid(),
+      amount: draft ? draft.amount : '',
+      currency: draft ? draft.currency : 'GTQ',
+      category: draft ? draft.category : (state.categories[0] ? state.categories[0].name : ''),
+      emoji: '📦',
+      description: draft ? draft.description : '',
+      date: todayStr(),
+      addedBy: state.profile ? state.profile.name : ''
+    };
+    var found = state.categories.find(function(c){ return c.name === state.editingExpense.category; });
+    state.editingExpense.emoji = found ? found.emoji : '✨';
+    render();
+  }
+
+  async function saveExpense(){
+    var ex = state.editingExpense;
+    if(!ex.amount || Number(ex.amount) <= 0){ showToast('Ingresa un monto válido'); return; }
+    if(!ex.category){ showToast('Elige una categoría'); return; }
+    var idx = state.expenses.findIndex(function(e){ return e.id === ex.id; });
+    var found = state.categories.find(function(c){ return c.name === ex.category; });
+    ex.emoji = found ? found.emoji : '✨';
+    ex.amount = Number(ex.amount);
+    if(idx >= 0) state.expenses[idx] = ex; else state.expenses.unshift(ex);
+    state.editingExpense = null;
+    render();
+    await saveExpenses();
+  }
+
+  async function deleteExpense(id){
+    state.expenses = state.expenses.filter(function(e){ return e.id !== id; });
+    state.editingExpense = null;
+    render();
+    await saveExpenses();
+  }
+
+  async function addCategory(name, emoji){
+    if(!name.trim()) return;
+    state.categories.push({id: uid(), name: name.trim(), emoji: emoji || '🏷️'});
+    render();
+    await saveCategories();
+  }
+  async function deleteCategory(id){
+    state.categories = state.categories.filter(function(c){ return c.id !== id; });
+    render();
+    await saveCategories();
+  }
+
+  function setProfile(name){
+    state.profile = { name: name };
+    render();
+    saveProfile();
+  }
+
+  // ---------- Render ----------
+  function totalsThisMonth(){
+    var mk = monthKey(todayStr());
+    var totals = { GTQ: 0, USD: 0 };
+    state.expenses.forEach(function(e){
+      if(monthKey(e.date) === mk){ totals[e.currency] = (totals[e.currency]||0) + Number(e.amount); }
+    });
+    return totals;
+  }
+
+  function personColor(name){
+    if(!name) return '#8B87A8';
+    var colors = ['#7C6FEE','#2DD4BF','#FF6F91','#FFB454'];
+    var sum = 0; for(var i=0;i<name.length;i++) sum += name.charCodeAt(i);
+    return colors[sum % colors.length];
+  }
+
+  function renderOnboarding(){
+    return '' +
+    '<div class="fade-in" style="display:flex; flex-direction:column; justify-content:center; min-height:80vh; gap:24px;">' +
+      '<div style="text-align:center;">' +
+        '<div style="font-size:46px; margin-bottom:10px;">💸</div>' +
+        '<h1 style="font-size:26px;">Gastos en pareja</h1>' +
+        '<p class="muted" style="margin-top:8px; font-size:14px;">Antes de empezar, ¿quién eres?</p>' +
+      '</div>' +
+      '<div class="glass" style="padding:20px; display:flex; flex-direction:column; gap:12px;">' +
+        '<input id="nameInput" placeholder="Escribe tu nombre" style="text-align:center; font-size:16px;" />' +
+        '<button class="primary-btn" onclick="window.__gapp.confirmName()">Continuar</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderHome(){
+    var totals = totalsThisMonth();
+    var mk = monthKey(todayStr());
+    var visible = state.expenses.filter(function(e){
+      if(state.filterCat !== 'all' && e.category !== state.filterCat) return false;
+      return true;
+    });
+    var grouped = {};
+    var order = [];
+    visible.forEach(function(e){
+      if(!grouped[e.date]){ grouped[e.date] = []; order.push(e.date); }
+      grouped[e.date].push(e);
+    });
+    order.sort(function(a,b){ return a < b ? 1 : -1; });
+
+    var html = '<div class="fade-in">';
+
+    html += '<div class="between" style="margin-bottom:18px;">' +
+      '<div>' +
+        '<p class="faint" style="font-size:13px;">Hola, ' + (state.profile ? state.profile.name : '') + '</p>' +
+        '<h1 style="font-size:22px;">Este mes</h1>' +
+      '</div>' +
+      '<button class="ghost-btn" style="padding:10px 12px; border-radius:12px;" onclick="window.__gapp.goto(\'settings\')">⚙️</button>' +
+    '</div>';
+
+    html += '<div class="row" style="gap:10px; margin-bottom:18px;">' +
+      '<div class="glass" style="flex:1; padding:16px;">' +
+        '<p class="faint" style="font-size:12px;">Quetzales</p>' +
+        '<p class="mono" style="font-size:21px; font-weight:600; margin-top:4px;">' + fmtMoney(totals.GTQ,'GTQ') + '</p>' +
+      '</div>' +
+      '<div class="glass" style="flex:1; padding:16px;">' +
+        '<p class="faint" style="font-size:12px;">Dólares</p>' +
+        '<p class="mono" style="font-size:21px; font-weight:600; margin-top:4px;">' + fmtMoney(totals.USD,'USD') + '</p>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="glass" style="padding:14px; margin-bottom:18px;">' +
+      '<div class="row" style="gap:8px;">' +
+        '<input id="smartInput" placeholder="Ej: gasté 45 en McDonald\'s" value="' + (state.smartText||'').replace(/"/g,'&quot;') + '" oninput="window.__gapp.setSmartText(this.value)" onkeydown="if(event.key===\'Enter\'){window.__gapp.parseSmart();}" />' +
+        '<button onclick="window.__gapp.parseSmart()" style="background:linear-gradient(135deg,#2DD4BF,#0F9E86); width:44px; height:44px; border-radius:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:17px;">' +
+          (state.smartLoading ? '<span class="spin" style="display:inline-block;">⟳</span>' : '✨') +
+        '</button>' +
+      '</div>' +
+      (state.smartError ? '<p style="color:#FFB4B4; font-size:12px; margin-top:8px;">' + state.smartError + '</p>' : '<p class="faint" style="font-size:11.5px; margin-top:8px;">Descríbelo con tus palabras y la IA llena el formulario</p>') +
+    '</div>';
+
+    // category filter
+    html += '<div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:16px;">';
+    html += '<button class="pill ' + (state.filterCat==='all'?'active':'') + '" onclick="window.__gapp.setFilter(\'all\')">Todo</button>';
+    state.categories.forEach(function(c){
+      html += '<button class="pill ' + (state.filterCat===c.name?'active':'') + '" onclick="window.__gapp.setFilter(\'' + c.name.replace(/'/g,"\\'") + '\')">' + c.emoji + ' ' + c.name + '</button>';
+    });
+    html += '</div>';
+
+    if(order.length === 0){
+      html += '<div class="glass" style="padding:32px 20px; text-align:center;">' +
+        '<div style="font-size:32px; margin-bottom:8px;">🌤️</div>' +
+        '<p class="muted" style="font-size:14px;">Todavía no hay gastos aquí.<br/>Toca el + para registrar el primero.</p>' +
+      '</div>';
+    }
+
+    order.forEach(function(date){
+      html += '<p class="faint" style="font-size:12px; margin:14px 0 8px; text-transform:capitalize;">' + fmtDate(date) + '</p>';
+      grouped[date].forEach(function(e){
+        html += '<div class="glass" style="padding:12px 14px; margin-bottom:8px; cursor:pointer;" onclick="window.__gapp.editExpense(\'' + e.id + '\')">' +
+          '<div class="row">' +
+            '<div class="chip-emoji">' + e.emoji + '</div>' +
+            '<div style="flex:1; min-width:0;">' +
+              '<p style="font-size:14.5px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (e.description || e.category) + '</p>' +
+              '<div class="row" style="gap:6px; margin-top:3px;">' +
+                '<span style="width:7px; height:7px; border-radius:50%; background:' + personColor(e.addedBy) + '; flex-shrink:0;"></span>' +
+                '<span class="faint" style="font-size:12px;">' + (e.addedBy||'—') + ' · ' + e.category + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<p class="mono" style="font-size:15px; font-weight:600; flex-shrink:0;">' + fmtMoney(e.amount, e.currency) + '</p>' +
+          '</div>' +
+        '</div>';
+      });
+    });
+
+    html += '</div>';
+    return html;
+  }
+
+  function renderAdvice(){
+    var html = '<div class="fade-in">';
+    html += '<div class="row" style="margin-bottom:18px; gap:12px;">' +
+      '<button class="ghost-btn" style="padding:10px 12px; border-radius:12px;" onclick="window.__gapp.goto(\'home\')">←</button>' +
+      '<h1 style="font-size:20px;">Consejos IA</h1>' +
+    '</div>';
+
+    html += '<div class="glass" style="padding:20px; margin-bottom:16px;">';
+    if(state.adviceLoading){
+      html += '<p class="muted" style="text-align:center; padding:20px 0;"><span class="spin" style="display:inline-block;">⟳</span> Pensando en su presupuesto...</p>';
+    } else if(state.advice){
+      html += '<div style="white-space:pre-line; line-height:1.6; font-size:14.5px;">' + state.advice.replace(/</g,'&lt;') + '</div>';
+    } else {
+      html += '<p class="muted" style="font-size:14px; text-align:center; padding:12px 0;">Pídele a Gemini que revise sus gastos de este mes y les dé recomendaciones.</p>';
+    }
+    html += '</div>';
+
+    html += '<button class="primary-btn" onclick="window.__gapp.getAdvice()">' + (state.adviceLoading ? 'Analizando...' : '✨ Analizar mis gastos') + '</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function renderSettings(){
+    var html = '<div class="fade-in">';
+    html += '<div class="row" style="margin-bottom:18px; gap:12px;">' +
+      '<button class="ghost-btn" style="padding:10px 12px; border-radius:12px;" onclick="window.__gapp.goto(\'home\')">←</button>' +
+      '<h1 style="font-size:20px;">Ajustes</h1>' +
+    '</div>';
+
+    html += '<p class="faint" style="font-size:12px; margin:4px 0 8px; text-transform:uppercase; letter-spacing:0.5px;">Llave de Gemini (IA)</p>';
+    html += '<div class="glass" style="padding:16px; margin-bottom:8px;">' +
+      '<input id="apiKeyInput" type="password" placeholder="AIza..." value="' + (state.apiKey||'').replace(/"/g,'&quot;') + '" oninput="window.__gapp.setApiKeyDraft(this.value)" style="margin-bottom:10px;" />' +
+      '<button class="ghost-btn" style="width:100%;" onclick="window.__gapp.saveKey()">Guardar llave</button>' +
+    '</div>';
+    html += '<p class="faint" style="font-size:12px; line-height:1.5; margin-bottom:20px;">Esta llave se guarda compartida para que ambos usen la IA sin configurar cada uno la suya. Consíguela gratis en <span style="text-decoration:underline;">aistudio.google.com/apikey</span>.</p>';
+
+    html += '<p class="faint" style="font-size:12px; margin:4px 0 8px; text-transform:uppercase; letter-spacing:0.5px;">Categorías</p>';
+    html += '<div class="glass" style="padding:14px; margin-bottom:8px;">';
+    state.categories.forEach(function(c){
+      html += '<div class="between" style="padding:8px 0;">' +
+        '<div class="row"><span style="font-size:18px;">' + c.emoji + '</span><span style="font-size:14px;">' + c.name + '</span></div>' +
+        '<button onclick="window.__gapp.deleteCategory(\'' + c.id + '\')" style="background:none; color:#FF9B9B; font-size:13px;">Eliminar</button>' +
+      '</div>';
+    });
+    html += '<div class="row" style="margin-top:10px; gap:8px;">' +
+      '<input id="newCatEmoji" placeholder="🏷️" style="width:56px; text-align:center;" />' +
+      '<input id="newCatName" placeholder="Nueva categoría" style="flex:1;" />' +
+      '<button onclick="window.__gapp.addCat()" style="background:rgba(124,111,238,0.35); color:white; width:44px; border-radius:12px; font-size:18px;">+</button>' +
+    '</div>';
+    html += '</div>';
+
+    html += '<p class="faint" style="font-size:12px; margin:16px 0 8px; text-transform:uppercase; letter-spacing:0.5px;">Perfil</p>';
+    html += '<div class="glass" style="padding:16px;">' +
+      '<p class="muted" style="font-size:13px; margin-bottom:8px;">Estás usando la app como <strong style="color:#EAF0FF;">' + (state.profile?state.profile.name:'') + '</strong></p>' +
+      '<button class="ghost-btn" style="width:100%;" onclick="window.__gapp.changeProfile()">Cambiar nombre</button>' +
+    '</div>';
+
+    html += '</div>';
+    return html;
+  }
+
+  function renderExpenseModal(){
+    var ex = state.editingExpense;
+    if(!ex) return '';
+    var isEdit = state.expenses.some(function(e){ return e.id === ex.id; });
+    var html = '<div class="modal-wrap" onclick="if(event.target===this) window.__gapp.closeModal()">';
+    html += '<div class="modal glass-strong fade-in">';
+    html += '<div style="width:40px; height:4px; background:rgba(255,255,255,0.25); border-radius:4px; margin:0 auto 18px;"></div>';
+    html += '<h2 style="font-size:18px; margin-bottom:16px;">' + (isEdit ? 'Editar gasto' : 'Nuevo gasto') + '</h2>';
+
+    html += '<div class="row" style="gap:8px; margin-bottom:12px;">' +
+      '<input id="exAmount" type="number" step="0.01" placeholder="0.00" value="' + ex.amount + '" oninput="window.__gapp.updateDraft(\'amount\', this.value)" style="flex:1; font-size:20px;" class="mono" />' +
+      '<select id="exCurrency" style="width:110px;" onchange="window.__gapp.updateDraft(\'currency\', this.value)">' +
+        '<option value="GTQ" ' + (ex.currency==='GTQ'?'selected':'') + '>Q Quetzal</option>' +
+        '<option value="USD" ' + (ex.currency==='USD'?'selected':'') + '>$ Dólar</option>' +
+      '</select>' +
+    '</div>';
+
+    html += '<select id="exCategory" style="margin-bottom:12px;" onchange="window.__gapp.updateDraft(\'category\', this.value)">';
+    state.categories.forEach(function(c){
+      html += '<option value="' + c.name.replace(/"/g,'') + '" ' + (ex.category===c.name?'selected':'') + '>' + c.emoji + ' ' + c.name + '</option>';
+    });
+    html += '</select>';
+
+    html += '<input id="exDesc" placeholder="Descripción (ej: cena McDonald\'s)" value="' + (ex.description||'').replace(/"/g,'&quot;') + '" oninput="window.__gapp.updateDraft(\'description\', this.value)" style="margin-bottom:12px;" />';
+
+    html += '<input id="exDate" type="date" value="' + ex.date + '" onchange="window.__gapp.updateDraft(\'date\', this.value)" style="margin-bottom:12px;" />';
+
+    html += '<select id="exWho" style="margin-bottom:18px;" onchange="window.__gapp.updateDraft(\'addedBy\', this.value)">' +
+      '<option value="' + (state.profile?state.profile.name:'') + '" selected>' + (state.profile?state.profile.name:'Yo') + '</option>';
+    var others = Array.from(new Set(state.expenses.map(function(e){return e.addedBy;}).filter(function(n){return n && n !== (state.profile?state.profile.name:'');})));
+    others.forEach(function(n){ html += '<option value="' + n + '" ' + (ex.addedBy===n?'selected':'') + '>' + n + '</option>'; });
+    html += '</select>';
+
+    html += '<button class="primary-btn" onclick="window.__gapp.saveExpense()" style="margin-bottom:10px;">Guardar gasto</button>';
+    if(isEdit){
+      html += '<button class="ghost-btn" style="width:100%; margin-bottom:10px; color:#FF9B9B;" onclick="window.__gapp.deleteExpense(\'' + ex.id + '\')">Eliminar</button>';
+    }
+    html += '<button class="ghost-btn" style="width:100%;" onclick="window.__gapp.closeModal()">Cancelar</button>';
+
+    html += '</div></div>';
+    return html;
+  }
+
+  function render(){
+    var root = document.getElementById('root');
+    if(!root) return;
+
+    if(!state.profile){
+      root.innerHTML = renderOnboarding();
+      var ni = document.getElementById('nameInput');
+      if(ni) ni.focus();
+      return;
+    }
+
+    var warn = state.storageAvailable ? '' :
+      '<div class="banner">⚠️ La app todavía no está conectada a la base de datos compartida. Si acabas de configurar Firebase, revisa que hayas pegado bien tus datos de configuración en el archivo.</div>';
+
+    var body = warn;
+    if(state.view === 'home') body += renderHome();
+    else if(state.view === 'advice') body += renderAdvice();
+    else if(state.view === 'settings') body += renderSettings();
+
+    var fab = state.view === 'home' ? '<button class="fab" onclick="window.__gapp.newExpense()">+</button>' : '';
+    var nav = '<div style="position:fixed; left:16px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:49;">' +
+      '<button class="glass" style="padding:14px 16px; border-radius:16px; font-size:20px;" onclick="window.__gapp.goto(\'advice\')">💡</button>' +
+    '</div>';
+
+    var toast = state.toast ? '<div class="glass-strong fade-in" style="position:fixed; top:20px; left:50%; transform:translateX(-50%); padding:10px 18px; font-size:13px; z-index:200; max-width:90%; text-align:center;">' + state.toast + '</div>' : '';
+
+    root.innerHTML = body + fab + nav + renderExpenseModal() + toast;
+
+    var si = document.getElementById('smartInput');
+    if(si && document.activeElement !== si){ }
+  }
+
+  window.__gapp = {
+    confirmName: function(){
+      var v = document.getElementById('nameInput').value.trim();
+      if(!v){ showToast('Escribe tu nombre'); return; }
+      setProfile(v);
+    },
+    goto: function(v){ state.view = v; state.advice=''; render(); },
+    setFilter: function(c){ state.filterCat = c; render(); },
+    setSmartText: function(v){ state.smartText = v; },
+    parseSmart: function(){ parseSmartInput(); },
+    newExpense: function(){ openExpenseModal(null, null); },
+    editExpense: function(id){
+      var ex = state.expenses.find(function(e){ return e.id === id; });
+      if(ex) openExpenseModal(ex, null);
+    },
+    updateDraft: function(field, val){ if(state.editingExpense) state.editingExpense[field] = val; },
+    saveExpense: function(){ saveExpense(); },
+    deleteExpense: function(id){ deleteExpense(id); },
+    closeModal: function(){ state.editingExpense = null; render(); },
+    addCat: function(){
+      var name = document.getElementById('newCatName').value;
+      var emoji = document.getElementById('newCatEmoji').value || '🏷️';
+      addCategory(name, emoji);
+      document.getElementById('newCatName').value='';
+    },
+    deleteCategory: function(id){ deleteCategory(id); },
+    setApiKeyDraft: function(v){ state.apiKey = v; },
+    saveKey: function(){ saveApiKey(); showToast('Llave guardada'); },
+    changeProfile: function(){ state.profile = null; render(); },
+    getAdvice: function(){ getAdvice(); }
+  };
+
+  loadAll();
+})();
+</script>
+</body>
+</html>
